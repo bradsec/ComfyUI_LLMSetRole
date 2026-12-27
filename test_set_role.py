@@ -11,6 +11,23 @@ import unittest
 import role_core as core
 
 
+class TestRegistration(unittest.TestCase):
+    def test_v3_entrypoint_is_exclusive(self):
+        import importlib.util
+        import sys
+        from unittest.mock import Mock, patch
+
+        api = Mock(ComfyExtension=object)
+        api.io.ComfyNode = object
+        api.io.Combo.Input = lambda control_after_generate: None
+        spec = importlib.util.spec_from_file_location("test_pack", "__init__.py")
+        pack = importlib.util.module_from_spec(spec)
+        with patch.dict(sys.modules, {"test_pack": pack, "comfy_api.v0_0_2": api}):
+            spec.loader.exec_module(pack)
+            self.assertTrue(callable(pack.comfy_entrypoint))
+            self.assertFalse(hasattr(pack, "NODE_CLASS_MAPPINGS"))
+
+
 class TestParseTitle(unittest.TestCase):
     def test_html_title_extracted_and_stripped(self):
         text = "<!-- title: Summarizer -->\n# RULE\nbody line\n"

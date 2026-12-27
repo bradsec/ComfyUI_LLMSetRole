@@ -5,12 +5,10 @@ as a STRING to wire into an LLM node's system_prompt input. To step or randomize
 roles across a batch, use the role widget's own control_after_generate control
 ("fixed", "increment wrap", or "randomize"); the frontend advances the combo, so
 the node needs no mode, counter, or index logic of its own.
-
-Dual-API: the shared core (role_core.resolve) is wrapped by a V1 class
-(NODE_CLASS_MAPPINGS, authoritative on the 0.25.0 if/elif loader) and an
-import-guarded V3 class (comfy_entrypoint) for builds whose loader prefers the
-comfy_api schema. node_id "LLMSetRole" is fixed in both.
 """
+
+import importlib
+import inspect
 
 from . import role_core as core
 
@@ -65,33 +63,39 @@ NODE_DISPLAY_NAME_MAPPINGS = {NODE_ID: DISPLAY_NAME}
 # -- V3 node (import-guarded comfy_api schema) ---------------------------------
 
 try:
-    from comfy_api.v0_0_2 import io, ComfyExtension
+    _api = importlib.import_module("comfy_api.v0_0_2")
+except ModuleNotFoundError as exc:
+    if exc.name not in ("comfy_api", "comfy_api.v0_0_2"):
+        raise
+    _api = None
 
-    def _role_input():
-        """io.Combo.Input for the role, tolerating comfy_api builds whose Combo
-        does not accept control_after_generate (older schema versions)."""
-        try:
-            return io.Combo.Input("role", options=_ROLE_OPTIONS, default=_DEFAULT_ROLE,
-                                  control_after_generate=True, tooltip=_ROLE_TIP)
-        except TypeError:
-            return io.Combo.Input("role", options=_ROLE_OPTIONS, default=_DEFAULT_ROLE,
-                                  tooltip=_ROLE_TIP)
+io = getattr(_api, "io", None)
+if (hasattr(_api, "ComfyExtension")
+        and all(hasattr(io, name) for name in ("ComfyNode", "Schema", "NodeOutput"))
+        and hasattr(getattr(io, "Combo", None), "Input")
+        and all(hasattr(getattr(io, name, None), "Output") for name in ('String', 'Int'))
+        and "control_after_generate" in inspect.signature(io.Combo.Input).parameters):
+    ComfyExtension = _api.ComfyExtension
 
     class LLMSetRoleV3(io.ComfyNode):
         @classmethod
         def define_schema(cls) -> io.Schema:
-            return io.Schema(
+            schema = io.Schema(
                 node_id=NODE_ID,
                 display_name=DISPLAY_NAME,
                 category=CATEGORY,
                 description=DESCRIPTION,
-                inputs=[_role_input()],
+                inputs=[io.Combo.Input("role", options=_ROLE_OPTIONS, default=_DEFAULT_ROLE,
+                                       control_after_generate=True, tooltip=_ROLE_TIP)],
                 outputs=[
                     io.String.Output(id="system_prompt", display_name="system_prompt"),
                     io.String.Output(id="role_name", display_name="role_name"),
                     io.Int.Output(id="resolved_index", display_name="resolved_index"),
                 ],
             )
+            if hasattr(schema, "search_aliases"):
+                schema.search_aliases = ["system prompt"]
+            return schema
 
         @classmethod
         def fingerprint_inputs(cls, role):
@@ -108,7 +112,3 @@ try:
 
     async def comfy_entrypoint() -> "LLMSetRoleExtension":
         return LLMSetRoleExtension()
-
-except ImportError:
-    # Older ComfyUI without comfy_api: V1 mappings above are the only path.
-    pass

@@ -39,12 +39,11 @@ between generations:
   last role back to the first. Drive a batch through every role in order.
 - **randomize**: pick a random role each generation.
 
-The frontend steps the combo itself, so the role you see selected on the node is
-the role being used. Roles are sorted alphabetically by display name.
+The frontend steps between queued prompts. A single prompt uses one role for the whole batch. API clients supply `role` for each prompt. Roles are sorted alphabetically by display name.
 
 ## Adding roles
 
-1. Drop a new `.md` file into the `roles/` directory. The file content is the system prompt, kept verbatim. See `roles/example.md.example` for the format.
+1. Create `roles/` inside the package if needed. Save your system prompt there as a Markdown file such as `summarizer.md`.
 2. The dropdown label defaults to the prettified filename: `summarizer.md` becomes `Summarizer`.
 3. To set an explicit label, make the **first line** of the file an HTML comment:
 
@@ -55,7 +54,7 @@ the role being used. Roles are sorted alphabetically by display name.
    That line is stripped from the output and is used only as the dropdown label. (An HTML comment is used rather than a `#` heading because role files commonly start with their own `#` heading.)
 4. Restart ComfyUI so the new file appears in the dropdown. Editing an existing role does not need a restart: the node re-runs when the file changes.
 
-Your `roles/*.md` files are gitignored, so your prompts stay private and local. The shipped `roles/example.md.example` is tracked only as a format reference and is not loaded by the node.
+Your `roles/*.md` files are gitignored, so your prompts stay private and local.
 
 ## Usage
 
@@ -73,7 +72,7 @@ cd ComfyUI_LLMSetRole
 python -m unittest test_set_role -v
 ```
 
-Expect 16 tests (title parsing, filename prettify, label-collision disambiguation, path-traversal rejection, missing-file error, edit hot-reload, bad-encoding tolerance, role resolution, local-role validation). The local-role test skips when roles/ has no .md files.
+The tests cover title parsing, filename prettify, label-collision disambiguation, path-traversal rejection, missing-file error, edit hot-reload, bad-encoding tolerance, role resolution, local-role validation. The local-role test skips when roles/ has no .md files.
 
 ### In ComfyUI
 
@@ -96,11 +95,11 @@ cd ComfyUI/custom_nodes
 git clone https://github.com/bradsec/ComfyUI_LLMSetRole
 ```
 
-No extra dependencies (Python stdlib only).
+Add at least one role as described above, then restart ComfyUI. No extra dependencies are required.
 
 ## Compatibility
 
-Dual API: exports the legacy V1 `NODE_CLASS_MAPPINGS` and a V3 `comfy_entrypoint` (`comfy_api`). On builds whose loader reads `NODE_CLASS_MAPPINGS` first, the V1 path is used and `comfy_entrypoint` is skipped, so the node is never registered twice.
+Tested on ComfyUI 0.50.0 with frontend 1.62.3 and Python 3.12. The package registers through the V3 API (`comfy_entrypoint`) when `comfy_api.v0_0_2` provides the features it needs, and falls back to V1 `NODE_CLASS_MAPPINGS` on older builds. It never registers both.
 
 ---
 
