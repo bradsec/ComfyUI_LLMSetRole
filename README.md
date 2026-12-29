@@ -14,34 +14,39 @@ Multi-stage prompt pipelines reuse the same long system prompts. Pasting that pr
 
 - **Set Role** - dropdown of roles from `roles/*.md`, outputs the selected role text, its name, and the list position used.
 
-## Inputs
+## Compatibility
 
-| Input | Type | Default | Description |
-|---|---|---|---|
-| `role` | combo | first role | The role whose text is output. The list is built from `roles/*.md` at startup (add a `.md` file and restart ComfyUI to add a role). Use the widget's `control_after_generate` to step or randomize across a batch. See Stepping below. |
+Tested on ComfyUI 0.50.0 with frontend 1.62.3 and Python 3.12. The package registers through the V3 API (`comfy_entrypoint`) when `comfy_api.v0_0_2` provides the features it needs, and falls back to V1 `NODE_CLASS_MAPPINGS` on older builds. It never registers both.
 
-## Outputs
+## Installation
 
-| Output | Type | Description |
-|---|---|---|
-| `system_prompt` | STRING | The full text of the selected role file, ready to wire into an LLM node's `system_prompt` input. |
-| `role_name` | STRING | The selected role's display name, e.g. for logging or filename suffixes. |
-| `resolved_index` | INT | The selected role's position in the alphabetically sorted list. Useful for logging or labelling batched runs. |
+### ComfyUI Manager (recommended)
 
-## Stepping across a batch
+In ComfyUI, open **Manager > Custom Nodes Manager**, search for **ComfyUI_LLMSetRole**, click **Install**, then restart ComfyUI.
 
-The `role` widget carries ComfyUI's per-widget `control_after_generate` control,
-the same one samplers put on `seed`. Use it to choose how the role advances
-between generations:
+### Manual install
 
-- **fixed**: keep the selected role.
-- **increment wrap**: advance to the next role each generation, wrapping from the
-  last role back to the first. Drive a batch through every role in order.
-- **randomize**: pick a random role each generation.
+Clone into your ComfyUI `custom_nodes` directory and restart ComfyUI:
 
-The frontend steps between queued prompts. A single prompt uses one role for the whole batch. API clients supply `role` for each prompt. Roles are sorted alphabetically by display name.
+```bash
+cd ComfyUI/custom_nodes
+git clone https://github.com/bradsec/ComfyUI_LLMSetRole
+```
 
-## Adding roles
+Add at least one role as described in [Adding roles](#adding-roles), then restart ComfyUI. No extra dependencies are required.
+
+## Quick start
+
+[Add a role](#adding-roles), then choose **Add Node > LLM > Set Role** and select your role. Connect the nodes as shown below. When you run the workflow, Ollama receives the role text as its system prompt.
+
+```
+[Set Role].system_prompt -> [Ollama Generate].system_prompt
+your prompt text         -> [Ollama Generate].prompt
+```
+
+## Usage
+
+### Adding roles
 
 1. Create `roles/` inside the package if needed. Save your system prompt there as a Markdown file such as `summarizer.md`.
 2. The dropdown label defaults to the prettified filename: `summarizer.md` becomes `Summarizer`.
@@ -56,12 +61,32 @@ The frontend steps between queued prompts. A single prompt uses one role for the
 
 Your `roles/*.md` files are gitignored, so your prompts stay private and local.
 
-## Usage
+### Inputs
 
-```
-[Set Role].system_prompt -> [Ollama Generate].system_prompt
-your prompt text         -> [Ollama Generate].prompt
-```
+| Input | Type | Default | Description |
+|---|---|---|---|
+| `role` | combo | first role | The role whose text is output. The list is built from `roles/*.md` at startup (add a `.md` file and restart ComfyUI to add a role). Use the widget's `control_after_generate` to step or randomize across a batch. See Stepping below. |
+
+### Outputs
+
+| Output | Type | Description |
+|---|---|---|
+| `system_prompt` | STRING | The full text of the selected role file, ready to wire into an LLM node's `system_prompt` input. |
+| `role_name` | STRING | The selected role's display name, e.g. for logging or filename suffixes. |
+| `resolved_index` | INT | The selected role's position in the alphabetically sorted list. Useful for logging or labelling batched runs. |
+
+### Stepping across a batch
+
+The `role` widget carries ComfyUI's per-widget `control_after_generate` control,
+the same one samplers put on `seed`. Use it to choose how the role advances
+between generations:
+
+- **fixed**: keep the selected role.
+- **increment wrap**: advance to the next role each generation, wrapping from the
+  last role back to the first. Drive a batch through every role in order.
+- **randomize**: pick a random role each generation.
+
+The frontend steps between queued prompts. A single prompt uses one role for the whole batch. API clients supply `role` for each prompt. Roles are sorted alphabetically by display name.
 
 ## Testing
 
@@ -80,29 +105,16 @@ The tests cover title parsing, filename prettify, label-collision disambiguation
 2. Add the node, pick a role and mode, and wire `system_prompt` into your LLM node.
 3. Run the workflow. The LLM node receives the selected role text.
 
-## Installation
-
-### ComfyUI Manager (recommended)
-
-In ComfyUI, open **Manager > Custom Nodes Manager**, search for **ComfyUI_LLMSetRole**, click **Install**, then restart ComfyUI.
-
-### Manual install
-
-Clone into your ComfyUI `custom_nodes` directory and restart ComfyUI:
-
-```bash
-cd ComfyUI/custom_nodes
-git clone https://github.com/bradsec/ComfyUI_LLMSetRole
-```
-
-Add at least one role as described above, then restart ComfyUI. No extra dependencies are required.
-
-## Compatibility
-
-Tested on ComfyUI 0.50.0 with frontend 1.62.3 and Python 3.12. The package registers through the V3 API (`comfy_entrypoint`) when `comfy_api.v0_0_2` provides the features it needs, and falls back to V1 `NODE_CLASS_MAPPINGS` on older builds. It never registers both.
-
----
-
 ## Support
 
 If you find this useful, please consider [starring the repo](https://github.com/bradsec/ComfyUI_LLMSetRole). Stars help other people discover these nodes.
+
+You can also show your support for the development of this project through [Ko-fi](https://ko-fi.com/bradsec). [Report a problem](https://github.com/bradsec/ComfyUI_LLMSetRole/issues).
+
+## Credits and acknowledgements
+
+- **ComfyUI** by the [ComfyUI team](https://github.com/Comfy-Org/ComfyUI), [GNU GPL version 3](https://github.com/Comfy-Org/ComfyUI/blob/master/LICENSE). Set Role uses its custom node API.
+
+## Licence
+
+[MIT License](LICENSE).
